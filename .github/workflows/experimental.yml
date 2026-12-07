@@ -80,15 +80,19 @@ jobs:
           sdkmanager_path="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           "${sdkmanager_path:?sdkmanager is missing from the Android SDK}" --sdk_root="$sdk_root" \
             'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-      - name: Build the arm64 VP8 decoder
+      - name: Build the VP8 decoder for all Android architectures
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if ! command -v nasm >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y nasm
+          fi
           archive="$RUNNER_TEMP/libvpx-1.16.0.tar.gz"
           curl --fail --silent --show-error --location --retry 3 --max-time 120 \
             https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.16.0 --output "$archive"
-          bash Kuroba/app/src/vp8Native/build-arm64.sh "$archive" \
+          bash Kuroba/app/src/vp8Native/build-android.sh "$archive" \
             "$sdk_root/ndk/28.2.13676358" "$RUNNER_TEMP/kuroba-vp8-native"
       - name: Build signed experimental APKs
         if: steps.signing.outputs.ready == 'true'
@@ -115,11 +119,16 @@ jobs:
         if: steps.signing.outputs.ready == 'true'
         shell: bash
         run: |
-          library=lib/arm64-v8a/libkuroba_vp8.so
-          for apk in Kuroba/app/build/outputs/apk/release/KurobaEx-experimental{,-arm64-v8a}.apk; do
-            unzip -p "$apk" "$library" | cmp - "$RUNNER_TEMP/kuroba-vp8-native/jniLibs/arm64-v8a/libkuroba_vp8.so"
-            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          bundle=Kuroba/app/build/outputs/apk/release/KurobaEx-experimental
+          zipalign="$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            library="lib/$abi/libkuroba_vp8.so"
+            built="$RUNNER_TEMP/kuroba-vp8-native/jniLibs/$abi/libkuroba_vp8.so"
+            unzip -p "$bundle.apk" "$library" | cmp - "$built"
+            unzip -p "$bundle-$abi.apk" "$library" | cmp - "$built"
+            "$zipalign" -c -P 16 4 "$bundle-$abi.apk"
           done
+          "$zipalign" -c -P 16 4 "$bundle.apk"
       - name: Retain verified APKs
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

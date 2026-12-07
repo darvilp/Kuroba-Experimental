@@ -1,6 +1,5 @@
 package com.github.k1rakishou.chan.features.view.media.helper;
 
-import android.os.Build;
 import android.os.Handler;
 import android.view.Surface;
 
@@ -24,7 +23,6 @@ import com.github.k1rakishou.chan.BuildConfig;
 import com.github.k1rakishou.core_logger.Logger;
 
 import java.nio.ByteBuffer;
-import java.util.Locale;
 import java.util.Objects;
 
 @UnstableApi
@@ -41,12 +39,8 @@ final class LibvpxVp8VideoRenderer extends DecoderVideoRenderer {
 
     @Nullable private Vp8Decoder decoder;
 
-    static boolean shouldUse() {
-        return BuildConfig.NATIVE_VP8_AVAILABLE
-                && Build.VERSION.SDK_INT >= 37
-                && "samsung".equalsIgnoreCase(Build.MANUFACTURER)
-                && Build.MODEL.toUpperCase(Locale.ROOT).startsWith("SM-S928")
-                && LIBRARY.isAvailable();
+    static boolean isAvailable() {
+        return BuildConfig.NATIVE_VP8_AVAILABLE && LIBRARY.isAvailable();
     }
 
     LibvpxVp8VideoRenderer(long allowedJoiningTimeMs, Handler handler,

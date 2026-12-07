@@ -44,14 +44,18 @@ require(!experimentalRelease || !experimentalTestBuild) {
     "Experimental release and test packaging are mutually exclusive."
 }
 val experimentalPackaging = experimentalRelease || experimentalTestBuild
+val supportedAbis = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 val nativeVp8Dir = providers.gradleProperty("nativeVp8Dir").orNull?.let { file(it) }
 require(!experimentalRelease || nativeVp8Dir != null) {
     "Experimental releases require the libvpx build output. Set -PnativeVp8Dir."
 }
 if (nativeVp8Dir != null) {
     require(experimentalPackaging) { "Native VP8 is available in Experimental builds." }
-    require(nativeVp8Dir.resolve("jniLibs/arm64-v8a/libkuroba_vp8.so").isFile) {
-        "Build the native VP8 library with app/src/vp8Native/build-arm64.sh."
+    val missingVp8Abis = supportedAbis.filterNot { abi ->
+        nativeVp8Dir.resolve("jniLibs/$abi/libkuroba_vp8.so").isFile
+    }
+    require(missingVp8Abis.isEmpty()) {
+        "Missing libvpx for ${missingVp8Abis.joinToString()}. Run app/src/vp8Native/build-android.sh."
     }
 }
 
@@ -207,7 +211,7 @@ android {
 
             isEnable = experimentalTestBuild || !onlyDebugTasksRequested
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            include(*supportedAbis.toTypedArray())
             isUniversalApk = true
         }
     }

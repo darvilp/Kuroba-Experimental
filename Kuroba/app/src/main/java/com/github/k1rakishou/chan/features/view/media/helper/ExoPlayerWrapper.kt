@@ -415,24 +415,25 @@ class ExoPlayerWrapper(
       }
 
       val useVp8OperatingRateWorkaround = Vp8OperatingRatePolicy.shouldApply(Build.MANUFACTURER)
-      val newExoPlayer = if (useVp8OperatingRateWorkaround) {
+      val useCustomVideoRenderers = useVp8OperatingRateWorkaround || LibvpxVp8VideoRenderer.isAvailable()
+      if (useVp8OperatingRateWorkaround) {
         Logger.d(
           TAG,
-          "${SamsungVp8OperatingRateRenderersFactory.VIDEO_DIAGNOSTIC_PREFIX} " +
+          "${VideoRenderersFactory.VIDEO_DIAGNOSTIC_PREFIX} " +
             "enabling Samsung VP8 operating-rate workaround, " +
             "manufacturer='${Build.MANUFACTURER}', model='${Build.MODEL}', " +
             "sdk=${Build.VERSION.SDK_INT}"
         )
 
-        ExoPlayer.Builder(
-          context,
-          SamsungVp8OperatingRateRenderersFactory(context)
-        ).build()
+      }
+
+      val newExoPlayer = if (useCustomVideoRenderers) {
+        ExoPlayer.Builder(context, VideoRenderersFactory(context, useVp8OperatingRateWorkaround)).build()
       } else {
         ExoPlayer.Builder(context).build()
       }
 
-      if (useVp8OperatingRateWorkaround) {
+      if (useCustomVideoRenderers) {
         newExoPlayer.addAnalyticsListener(Vp8PlaybackDiagnostics())
       }
 
