@@ -165,7 +165,8 @@ public class ExoPlayerCustomPlayerView extends FrameLayout implements AdViewProv
         boolean useArtwork = true;
         int defaultArtworkId = 0;
         boolean useController = true;
-        int surfaceType = LibvpxVp8VideoRenderer.shouldUse()
+        int surfaceType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                && LibvpxVp8VideoRenderer.isAvailable()
                 ? SURFACE_TYPE_SURFACE_VIEW : SURFACE_TYPE_TEXTURE_VIEW;
         int resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT;
         int controllerShowTimeoutMs = PlayerControlView.DEFAULT_SHOW_TIMEOUT_MS;

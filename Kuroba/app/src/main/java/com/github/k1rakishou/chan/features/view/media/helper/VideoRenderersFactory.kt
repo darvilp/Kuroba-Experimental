@@ -15,8 +15,9 @@ import com.github.k1rakishou.core_logger.Logger
 import kotlin.math.max
 
 @OptIn(UnstableApi::class)
-internal class SamsungVp8OperatingRateRenderersFactory(
-  context: Context
+internal class VideoRenderersFactory(
+  context: Context,
+  private val useSamsungVp8OperatingRate: Boolean
 ) : DefaultRenderersFactory(context) {
 
   override fun buildVideoRenderers(
@@ -42,27 +43,28 @@ internal class SamsungVp8OperatingRateRenderersFactory(
       out
     )
 
-    val stockVideoRendererIndex = (firstRendererIndex until out.size)
-      .firstOrNull { index -> out[index].javaClass == MediaCodecVideoRenderer::class.java }
-      ?: error("Default MediaCodecVideoRenderer is missing")
+    if (useSamsungVp8OperatingRate) {
+      val stockVideoRendererIndex = (firstRendererIndex until out.size)
+        .firstOrNull { index -> out[index].javaClass == MediaCodecVideoRenderer::class.java }
+        ?: error("Default MediaCodecVideoRenderer is missing")
+      out[stockVideoRendererIndex] = SamsungVp8OperatingRateVideoRenderer(
+        MediaCodecVideoRenderer.Builder(context)
+          .setCodecAdapterFactory(getCodecAdapterFactory())
+          .setMediaCodecSelector(mediaCodecSelector)
+          .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+          .setEnableDecoderFallback(enableDecoderFallback)
+          .setEventHandler(eventHandler)
+          .setEventListener(eventListener)
+          .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
+          // Keep Media3's normal 30 fps threshold for other formats in the rate policy.
+          .setAssumedMinimumCodecOperatingRate(0f)
+      )
+    }
 
-    out[stockVideoRendererIndex] = SamsungVp8OperatingRateVideoRenderer(
-      MediaCodecVideoRenderer.Builder(context)
-        .setCodecAdapterFactory(getCodecAdapterFactory())
-        .setMediaCodecSelector(mediaCodecSelector)
-        .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
-        .setEnableDecoderFallback(enableDecoderFallback)
-        .setEventHandler(eventHandler)
-        .setEventListener(eventListener)
-        .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
-        // The custom policy below retains Media3's normal 30 fps threshold for every non-target
-        // format. A zero renderer threshold lets the targeted VP8 rate be written explicitly.
-        .setAssumedMinimumCodecOperatingRate(0f)
-    )
-
-    if (LibvpxVp8VideoRenderer.shouldUse()) {
+    if (LibvpxVp8VideoRenderer.isAvailable()) {
+      // Media3 maps tracks to the first renderer with the highest format support.
       out.add(
-        stockVideoRendererIndex,
+        firstRendererIndex,
         LibvpxVp8VideoRenderer(
           allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY
         )

@@ -19,7 +19,7 @@ APK source provenance embeds the Git commit. Build distributable APKs after the 
 
 Pushes to `release/experimental` run the Experimental APKs workflow. It validates code and tests. With signing secrets absent, the signed APK job reports an explicit skip. A manual run with `publish` enabled fails clearly until all signing secrets are configured.
 
-The workflow is restricted to `darvilp/Kuroba-Experimental`. It verifies each APK's package, version, debuggable flag, signing certificate, source commit, and checksum. The arm64 and universal APKs also get checked for the bundled VP8 decoder.
+The workflow is restricted to `darvilp/Kuroba-Experimental`. It verifies each APK's package, version, debuggable flag, signing certificate, source commit, checksum, and bundled VP8 decoder.
 
 Use the push workflow's signed artifacts or a verified local build with the authenticated GitHub CLI. You can also run the workflow manually with publication enabled. Local signing keeps the private signing key on the local machine.
 
@@ -48,14 +48,14 @@ To test the libvpx decoder, build the native library as described below and pass
 
 Use JDK 21 and an Android SDK with platform 36 and build-tools 36.0.0. Set `ANDROID_HOME` to that SDK.
 
-On an x86-64 Linux build host, run these commands from the repository root to build the arm64 decoder. The build script verifies the libvpx source archive before building it.
+On an x86-64 Linux build host with NASM installed, run these commands from the repository root. The script verifies the libvpx source archive and builds the decoder for each Android architecture.
 
 ```sh
 sdkmanager --install 'ndk;28.2.13676358'
 vp8_build_dir="$(mktemp -d)"
 curl --fail --location https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.16.0 \
   --output "$vp8_build_dir/libvpx-1.16.0.tar.gz"
-bash Kuroba/app/src/vp8Native/build-arm64.sh "$vp8_build_dir/libvpx-1.16.0.tar.gz" \
+bash Kuroba/app/src/vp8Native/build-android.sh "$vp8_build_dir/libvpx-1.16.0.tar.gz" \
   "$ANDROID_HOME/ndk/28.2.13676358" "$vp8_build_dir/package"
 ```
 
