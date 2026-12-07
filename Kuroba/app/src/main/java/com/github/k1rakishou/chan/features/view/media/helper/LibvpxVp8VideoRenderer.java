@@ -42,7 +42,7 @@ final class LibvpxVp8VideoRenderer extends DecoderVideoRenderer {
     @Nullable private Vp8Decoder decoder;
 
     static boolean shouldUse() {
-        return BuildConfig.APPLICATION_ID.endsWith(".experimental.test")
+        return BuildConfig.NATIVE_VP8_AVAILABLE
                 && Build.VERSION.SDK_INT >= 37
                 && "samsung".equalsIgnoreCase(Build.MANUFACTURER)
                 && Build.MODEL.toUpperCase(Locale.ROOT).startsWith("SM-S928")
