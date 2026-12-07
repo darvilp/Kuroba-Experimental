@@ -59,6 +59,15 @@ internal class SamsungVp8OperatingRateRenderersFactory(
         // format. A zero renderer threshold lets the targeted VP8 rate be written explicitly.
         .setAssumedMinimumCodecOperatingRate(0f)
     )
+
+    if (LibvpxVp8VideoRenderer.shouldUse()) {
+      out.add(
+        stockVideoRendererIndex,
+        LibvpxVp8VideoRenderer(
+          allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY
+        )
+      )
+    }
   }
 
   private class SamsungVp8OperatingRateVideoRenderer(
