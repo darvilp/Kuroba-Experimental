@@ -11,7 +11,7 @@ The built-in updater is disabled. Testers install each APK update manually. The 
 3. Run `python3 -m unittest discover -s scripts -p 'test_*.py'`.
 4. Run `bash ./gradlew detekt testDebugUnitTest` from `Kuroba` and review the changes.
 5. Commit the release changes and push `release/experimental` to the fork.
-6. Confirm that the push workflow's code checks pass and signed APK production is explicitly skipped while signing secrets are absent.
+6. Confirm that the push workflow's code checks pass. With signing secrets configured, the workflow builds and retains the verified signed APKs.
 
 APK source provenance embeds the Git commit. Build distributable APKs after the final commit. Do not move an existing release tag to different code.
 
@@ -19,9 +19,9 @@ APK source provenance embeds the Git commit. Build distributable APKs after the 
 
 Pushes to `release/experimental` run the Experimental APKs workflow. It validates code and tests. With signing secrets absent, the signed APK job reports an explicit skip. A manual run with `publish` enabled fails clearly until all signing secrets are configured.
 
-The workflow is restricted to `darvilp/Kuroba-Experimental`. It does not call the inherited upstream publisher. Once signing is configured in a future change, it can verify every APK's package, version, debuggable flag, signing certificate, source commit, and copied checksum before producing release assets.
+The workflow is restricted to `darvilp/Kuroba-Experimental`. It verifies each APK's package, version, debuggable flag, signing certificate, source commit, and checksum. The arm64 and universal APKs also get checked for the bundled VP8 decoder.
 
-Public prereleases are signed and verified locally, then uploaded with the authenticated GitHub CLI. The private signing key stays on the local machine; GitHub secrets are not required for this route. GitHub-hosted signing remains optional.
+Use the push workflow's signed artifacts or a verified local build with the authenticated GitHub CLI. You can also run the workflow manually with publication enabled. Local signing keeps the private signing key on the local machine.
 
 The required repository secrets are:
 
@@ -42,9 +42,24 @@ bash ./gradlew :app:assembleRelease -PbuildType=2 -PexperimentalTestBuild=true
 
 These APKs use the debug signing key and package `com.github.k1rakishou.chan.experimental.test`. They install separately from the Experimental release. The arm64 APK is `app/build/outputs/apk/release/KurobaEx-experimental-test-arm64-v8a.apk`.
 
+To test the libvpx decoder, build the native library as described below and pass the same `-PnativeVp8Dir` to the device-test build.
+
 ## Build locally
 
-Use JDK 21 and an Android SDK with platform 36 and build-tools 36.0.0. Set `ANDROID_HOME` to that SDK. Load the private signing values into these environment variables:
+Use JDK 21 and an Android SDK with platform 36 and build-tools 36.0.0. Set `ANDROID_HOME` to that SDK.
+
+On an x86-64 Linux build host, run these commands from the repository root to build the arm64 decoder. The build script verifies the libvpx source archive before building it.
+
+```sh
+sdkmanager --install 'ndk;28.2.13676358'
+vp8_build_dir="$(mktemp -d)"
+curl --fail --location https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.16.0 \
+  --output "$vp8_build_dir/libvpx-1.16.0.tar.gz"
+bash Kuroba/app/src/vp8Native/build-arm64.sh "$vp8_build_dir/libvpx-1.16.0.tar.gz" \
+  "$ANDROID_HOME/ndk/28.2.13676358" "$vp8_build_dir/package"
+```
+
+Load the private signing values into these environment variables:
 
 - `KUROBA_EXPERIMENTAL_KEYSTORE`: absolute path to the local PKCS12 keystore.
 - `KUROBA_EXPERIMENTAL_STORE_PASSWORD`.
@@ -55,6 +70,7 @@ From `Kuroba`, build the release:
 
 ```bash
 bash ./gradlew :app:assembleRelease -PbuildType=2 -PexperimentalRelease=true \
+  -PnativeVp8Dir="$vp8_build_dir/package" \
   --no-daemon --no-configuration-cache --max-workers=2 \
   -Pkotlin.compiler.execution.strategy=in-process \
   -Dorg.gradle.jvmargs="-Xmx3g -Xms256m -XX:MaxMetaspaceSize=768m"

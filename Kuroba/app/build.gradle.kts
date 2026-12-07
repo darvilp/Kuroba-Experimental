@@ -45,8 +45,11 @@ require(!experimentalRelease || !experimentalTestBuild) {
 }
 val experimentalPackaging = experimentalRelease || experimentalTestBuild
 val nativeVp8Dir = providers.gradleProperty("nativeVp8Dir").orNull?.let { file(it) }
+require(!experimentalRelease || nativeVp8Dir != null) {
+    "Experimental releases require the libvpx build output. Set -PnativeVp8Dir."
+}
 if (nativeVp8Dir != null) {
-    require(experimentalTestBuild) { "Native VP8 is available in Experimental Test builds." }
+    require(experimentalPackaging) { "Native VP8 is available in Experimental builds." }
     require(nativeVp8Dir.resolve("jniLibs/arm64-v8a/libkuroba_vp8.so").isFile) {
         "Build the native VP8 library with app/src/vp8Native/build-arm64.sh."
     }
@@ -90,6 +93,7 @@ android {
         applicationId = "com.github.k1rakishou.chan"
         applicationIdSuffix = ""
         buildConfigField("String", "BUILD_TYPE", "\"${kurobaBuildType.name}\"")
+        buildConfigField("boolean", "NATIVE_VP8_AVAILABLE", (nativeVp8Dir != null).toString())
         // The commit hash changes with every commit which regenerates BuildConfig (and recompiles everything that uses
         // it) and invalidates the configuration cache. Only use the real hash for builds that are published.
         val commitHash = when (kurobaBuildType) {

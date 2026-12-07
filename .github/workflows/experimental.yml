@@ -78,7 +78,18 @@ jobs:
         run: |
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           sdkmanager_path="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          "${sdkmanager_path:?sdkmanager is missing from the Android SDK}" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0'
+          "${sdkmanager_path:?sdkmanager is missing from the Android SDK}" --sdk_root="$sdk_root" \
+            'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Build the arm64 VP8 decoder
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          archive="$RUNNER_TEMP/libvpx-1.16.0.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 \
+            https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.16.0 --output "$archive"
+          bash Kuroba/app/src/vp8Native/build-arm64.sh "$archive" \
+            "$sdk_root/ndk/28.2.13676358" "$RUNNER_TEMP/kuroba-vp8-native"
       - name: Build signed experimental APKs
         if: steps.signing.outputs.ready == 'true'
         working-directory: Kuroba
@@ -89,6 +100,7 @@ jobs:
           KUROBA_EXPERIMENTAL_KEY_PASSWORD: ${{ secrets.EXPERIMENTAL_KEY_PASSWORD }}
         run: >-
           bash ./gradlew :app:assembleRelease -PbuildType=2 -PexperimentalRelease=true
+          -PnativeVp8Dir="$RUNNER_TEMP/kuroba-vp8-native"
           --no-configuration-cache --max-workers=2
           -Pkotlin.compiler.execution.strategy=in-process
           -Dorg.gradle.jvmargs="-Xmx4g -Xms512m -XX:MaxMetaspaceSize=1g"
@@ -99,6 +111,15 @@ jobs:
           --apk-dir Kuroba/app/build/outputs/apk/release
           --output-dir release-assets
           --build-tools "$ANDROID_HOME/build-tools/36.0.0"
+      - name: Verify the bundled VP8 decoder
+        if: steps.signing.outputs.ready == 'true'
+        shell: bash
+        run: |
+          library=lib/arm64-v8a/libkuroba_vp8.so
+          for apk in Kuroba/app/build/outputs/apk/release/KurobaEx-experimental{,-arm64-v8a}.apk; do
+            unzip -p "$apk" "$library" | cmp - "$RUNNER_TEMP/kuroba-vp8-native/jniLibs/arm64-v8a/libkuroba_vp8.so"
+            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          done
       - name: Retain verified APKs
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
