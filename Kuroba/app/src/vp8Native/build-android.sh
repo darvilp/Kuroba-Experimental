@@ -37,10 +37,12 @@ build_abi() (
         --disable-docs --disable-unit-tests --disable-webm-io --disable-libyuv --size-limit=8192x8192
     make -j "${VP8_BUILD_JOBS:-4}" libvpx.a
     mkdir -p "$output/jniLibs/$abi"
+    library="$output/jniLibs/$abi/libkuroba_vp8.so"
     "$compiler" -std=c11 -O3 -shared -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter \
         -Wl,--exclude-libs,ALL -Wl,--no-undefined -Wl,-z,max-page-size=16384 \
         -I "$source_dir" "$script_dir/kuroba_vp8.c" libvpx.a -landroid -lm \
-        -o "$output/jniLibs/$abi/libkuroba_vp8.so"
+        -o "$library"
+    "$toolchain/llvm-strip" --strip-unneeded "$library"
 )
 
 build_abi arm64-v8a arm64-android-gcc aarch64-linux-android23

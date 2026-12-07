@@ -77,6 +77,8 @@ android {
             jniLibs.srcDir(nativeVp8Dir.resolve("jniLibs"))
             assets.srcDir(nativeVp8Dir.resolve("assets"))
         }
+        // The native build strips this library with its pinned NDK.
+        packaging.jniLibs.keepDebugSymbols.add("**/libkuroba_vp8.so")
     }
 
     val kurobaBuildType = KurobaBuildType.fromRaw(project.findProperty("buildType")?.toString()?.toInt())
