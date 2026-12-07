@@ -13,6 +13,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.opengl.GLSurfaceView;
+import android.os.Build;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
@@ -164,7 +165,8 @@ public class ExoPlayerCustomPlayerView extends FrameLayout implements AdViewProv
         boolean useArtwork = true;
         int defaultArtworkId = 0;
         boolean useController = true;
-        int surfaceType = SURFACE_TYPE_TEXTURE_VIEW;
+        int surfaceType = LibvpxVp8VideoRenderer.shouldUse()
+                ? SURFACE_TYPE_SURFACE_VIEW : SURFACE_TYPE_TEXTURE_VIEW;
         int resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT;
         int controllerShowTimeoutMs = PlayerControlView.DEFAULT_SHOW_TIMEOUT_MS;
         boolean controllerHideOnTouch = true;
@@ -220,7 +222,12 @@ public class ExoPlayerCustomPlayerView extends FrameLayout implements AdViewProv
                     }
                     break;
                 default:
-                    surfaceView = new SurfaceView(context);
+                    SurfaceView videoSurface = new SurfaceView(context);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        // The player starts preparing while its view is still invisible.
+                        videoSurface.setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT);
+                    }
+                    surfaceView = videoSurface;
                     break;
             }
             surfaceView.setLayoutParams(params);

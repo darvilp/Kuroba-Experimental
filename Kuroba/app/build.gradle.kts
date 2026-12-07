@@ -44,6 +44,13 @@ require(!experimentalRelease || !experimentalTestBuild) {
     "Experimental release and test packaging are mutually exclusive."
 }
 val experimentalPackaging = experimentalRelease || experimentalTestBuild
+val nativeVp8Dir = providers.gradleProperty("nativeVp8Dir").orNull?.let { file(it) }
+if (nativeVp8Dir != null) {
+    require(experimentalTestBuild) { "Native VP8 is available in Experimental Test builds." }
+    require(nativeVp8Dir.resolve("jniLibs/arm64-v8a/libkuroba_vp8.so").isFile) {
+        "Build the native VP8 library with app/src/vp8Native/build-arm64.sh."
+    }
+}
 
 if (experimentalPackaging) {
     val gitStatus = providers.exec {
@@ -57,6 +64,13 @@ if (experimentalPackaging) {
 android {
     namespace = "com.github.k1rakishou.chan"
     compileSdk = libs.versions.compileSdk.get().toInt()
+
+    if (nativeVp8Dir != null) {
+        sourceSets.getByName("main").apply {
+            jniLibs.srcDir(nativeVp8Dir.resolve("jniLibs"))
+            assets.srcDir(nativeVp8Dir.resolve("assets"))
+        }
+    }
 
     val kurobaBuildType = KurobaBuildType.fromRaw(project.findProperty("buildType")?.toString()?.toInt())
     require(!experimentalPackaging || kurobaBuildType == KurobaBuildType.Dev) {
