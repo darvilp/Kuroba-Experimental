@@ -13,6 +13,7 @@ import com.github.k1rakishou.chan.core.manager.ReplyManager
 import com.github.k1rakishou.chan.core.repository.CurrentlyDisplayedCatalogPostsRepository
 import com.github.k1rakishou.chan.core.usecase.FilterOutHiddenImagesUseCase
 import com.github.k1rakishou.chan.features.view.media.element.MediaViewState
+import com.github.k1rakishou.chan.ui.helper.FileHelper
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils.shouldLoadForNetworkType
 import com.github.k1rakishou.chan.utils.BackgroundUtils
 import com.github.k1rakishou.common.AndroidUtils
@@ -47,6 +48,7 @@ class MediaViewerControllerViewModel(
   private val chanThreadManager: ChanThreadManager,
   private val filterOutHiddenImagesUseCase: FilterOutHiddenImagesUseCase,
   private val replyManager: ReplyManager,
+  private val fileHelper: FileHelper,
   private val currentlyDisplayedCatalogPostsRepository: CurrentlyDisplayedCatalogPostsRepository,
 ) : ViewModel() {
   private val _mediaViewerState = MutableStateFlow<MediaViewerControllerState?>(null)
@@ -480,9 +482,9 @@ class MediaViewerControllerViewModel(
       return null
     }
 
-    val fileName = mediaLocation.url.extractFileName()
-      ?.let { fileName -> StringUtils.removeExtensionFromFileName(fileName) }
-    val extension = StringUtils.extractFileNameExtension(mediaLocation.urlRaw)
+    val fullFileName = mediaLocation.url.extractFileName()
+    val fileName = fullFileName?.let(StringUtils::removeExtensionFromFileName)
+    val extension = fullFileName?.let(StringUtils::extractFileNameExtension)
 
     val meta = ViewableMediaMeta(
       mediaViewerSoundPostsEnabled = kurobaSettings.application.mediaViewerSoundPostsEnabled.read(),
@@ -501,7 +503,7 @@ class MediaViewerControllerViewModel(
       return ViewableMedia.Unsupported(mediaLocation, null, null, meta)
     }
 
-    val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+    val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase())
       ?: return ViewableMedia.Unsupported(mediaLocation, null, null, meta)
 
     if (mimeType.startsWith("video/")) {
@@ -553,12 +555,12 @@ class MediaViewerControllerViewModel(
       isSpoiler = false
     )
 
-    if (extension == null) {
+    // Content providers often use opaque document IDs instead of filenames.
+    val mimeType = extension?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.lowercase()) }
+      ?: if (mediaLocation.isUri) fileHelper.getFileMimeType(uri).valueOrNull()?.mimeType else null
+    if (mimeType == null) {
       return ViewableMedia.Unsupported(mediaLocation, null, null, meta)
     }
-
-    val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
-      ?: return ViewableMedia.Unsupported(mediaLocation, null, null, meta)
 
     if (mimeType.startsWith("video/")) {
       return ViewableMedia.Video(mediaLocation, null, null, meta)
@@ -654,6 +656,7 @@ class MediaViewerControllerViewModel(
     private val kurobaSettings: KurobaSettings,
     private val filterOutHiddenImagesUseCase: FilterOutHiddenImagesUseCase,
     private val replyManager: ReplyManager,
+    private val fileHelper: FileHelper,
     private val currentlyDisplayedCatalogPostsRepository: CurrentlyDisplayedCatalogPostsRepository,
   ) : ViewModelAssistedFactory<MediaViewerControllerViewModel> {
     override fun create(handle: SavedStateHandle): MediaViewerControllerViewModel {
@@ -663,6 +666,7 @@ class MediaViewerControllerViewModel(
         chanThreadManager = chanThreadManager,
         filterOutHiddenImagesUseCase = filterOutHiddenImagesUseCase,
         replyManager = replyManager,
+        fileHelper = fileHelper,
         currentlyDisplayedCatalogPostsRepository = currentlyDisplayedCatalogPostsRepository
       )
     }
