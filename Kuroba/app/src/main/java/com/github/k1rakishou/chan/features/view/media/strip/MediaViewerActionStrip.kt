@@ -128,12 +128,6 @@ abstract class MediaViewerActionStrip(
       mediaViewerStripCallbacks?.onShowRepliesButtonClick(postDescriptor)
     }
 
-    scope.launch {
-      controllerViewModel.mediaViewerOptions.collect { mediaViewerOptions ->
-        updateToolbarStateFromViewOptions(mediaViewerOptions, chanDescriptor)
-      }
-    }
-
     setVisibilityFast(GONE)
   }
 
@@ -167,6 +161,7 @@ abstract class MediaViewerActionStrip(
     toolbarDownloadButton.setEnabledFast(viewableMedia.canMediaBeDownloaded())
     toolbarGoToPostButton.setEnabledFast(viewableMedia.hasPostDescriptor())
 
+    // Options are set before the pager is populated. Only the active strip needs them.
     updateToolbarStateFromViewOptions(controllerViewModel.mediaViewerOptions.value, chanDescriptor)
 
     if (chanDescriptor is ChanDescriptor.ThreadDescriptor) {

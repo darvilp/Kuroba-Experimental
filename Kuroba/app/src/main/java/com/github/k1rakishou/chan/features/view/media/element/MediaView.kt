@@ -134,6 +134,11 @@ abstract class MediaView<T : ViewableMedia, S : MediaViewState> constructor(
 
   abstract val mediaViewerActionStrip: MediaViewerActionStrip?
 
+  protected fun findMediaViewerActionStrip(): MediaViewerActionStrip {
+    val id = if (AppModuleAndroidUtils.isTablet) R.id.left_action_strip else R.id.bottom_action_strip
+    return findViewById(id)
+  }
+
   override val viewModelScope: ViewModelScope
     get() = ViewModelScope.ActivityScope(context.requireComponentActivity())
 

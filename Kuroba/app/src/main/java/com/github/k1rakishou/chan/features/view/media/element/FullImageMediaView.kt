@@ -17,7 +17,6 @@ import com.github.k1rakishou.chan.features.view.media.ViewableMedia
 import com.github.k1rakishou.chan.features.view.media.helper.CloseMediaActionHelper
 import com.github.k1rakishou.chan.features.view.media.helper.FullMediaAppearAnimationHelper
 import com.github.k1rakishou.chan.features.view.media.strip.MediaViewerActionStrip
-import com.github.k1rakishou.chan.features.view.media.strip.MediaViewerBottomActionStrip
 import com.github.k1rakishou.chan.ui.view.CircularChunkedLoadingBar
 import com.github.k1rakishou.chan.ui.view.CustomScaleImageView
 import com.github.k1rakishou.chan.utils.AppModuleAndroidUtils
@@ -85,11 +84,7 @@ class FullImageMediaView(
     actualImageView = findViewById(R.id.actual_image_view)
     loadingBar = findViewById(R.id.loading_bar)
 
-    if (AppModuleAndroidUtils.isTablet) {
-      actionStrip = findViewById<MediaViewerBottomActionStrip?>(R.id.left_action_strip)
-    } else {
-      actionStrip = findViewById<MediaViewerBottomActionStrip?>(R.id.bottom_action_strip)
-    }
+    actionStrip = findMediaViewerActionStrip()
 
     closeMediaActionHelper = CloseMediaActionHelper(
       context = context,

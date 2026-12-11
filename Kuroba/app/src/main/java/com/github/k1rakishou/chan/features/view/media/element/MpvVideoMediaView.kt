@@ -34,7 +34,6 @@ import com.github.k1rakishou.chan.features.view.media.helper.MediaViewerBottomCo
 import com.github.k1rakishou.chan.features.view.media.helper.MpvPlaybackProgressTracker
 import com.github.k1rakishou.chan.features.view.media.soundpost.MpvSyncTarget
 import com.github.k1rakishou.chan.features.view.media.strip.MediaViewerActionStrip
-import com.github.k1rakishou.chan.features.view.media.strip.MediaViewerBottomActionStrip
 import com.github.k1rakishou.chan.ui.controller.FloatingListMenuController
 import com.github.k1rakishou.chan.ui.theme.widget.ColorizableProgressBar
 import com.github.k1rakishou.chan.ui.view.floating_menu.CheckableFloatingListMenuItem
@@ -185,11 +184,7 @@ class MpvVideoMediaView(
     mpvSettings = findViewById(R.id.mpv_settings)
     mpvErrorMessage = findViewById(R.id.error_message)
 
-    if (AppModuleAndroidUtils.isTablet) {
-      actionStrip = findViewById<MediaViewerBottomActionStrip?>(R.id.left_action_strip)
-    } else {
-      actionStrip = findViewById<MediaViewerBottomActionStrip?>(R.id.bottom_action_strip)
-    }
+    actionStrip = findMediaViewerActionStrip()
 
     mpvSettings.setOnClickListener { scope.launch { showMpvSettings() } }
 
