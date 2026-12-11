@@ -26,6 +26,29 @@ class SoundPostPlayerTest {
   private val settings = Mockito.mock(KurobaSettings::class.java, Mockito.RETURNS_DEEP_STUBS)
 
   @Test
+  fun `play replays a finished standalone sound post on the first tap`() {
+    val audio = Mockito.mock(ExoPlayer::class.java)
+    Mockito.`when`(audio.playbackState).thenReturn(Player.STATE_ENDED)
+    Mockito.`when`(audio.playWhenReady).thenReturn(true)
+    Mockito.`when`(audio.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)).thenReturn(true)
+    Mockito.`when`(audio.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION)).thenReturn(true)
+    val player = createPlayer {}
+    SoundPostPlayer::class.java.getDeclaredField("audioPlayer").apply {
+      isAccessible = true
+      set(player, audio)
+    }
+    player.attach(target = null, isForced = false, isLifecycleChange = false)
+    try {
+      player.onPlayPauseClicked()
+      val order = Mockito.inOrder(audio)
+      order.verify(audio).seekToDefaultPosition()
+      order.verify(audio).play()
+    } finally {
+      player.release()
+    }
+  }
+
+  @Test
   fun `long audio completes a short video once without looping`() {
     checkCompletion(autoLoop = false, expectedCompletions = 1)
   }

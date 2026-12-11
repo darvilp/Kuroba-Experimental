@@ -67,7 +67,7 @@ class ExoPlayerWrapper(
   val hasContent: Boolean
     get() = _hasContent
 
-  private var firstFrameRendered: CompletableDeferred<MediaLocation>? = null
+  private var firstFrameRendered: CompletableDeferred<Unit>? = null
   private var activeVideoEndBehavior = VideoEndBehavior.Loop
   private var playbackEndBehaviorConfigured = false
 
@@ -102,20 +102,14 @@ class ExoPlayerWrapper(
         actualExoPlayer.seekTo(prevWindowIndex, prevPosition)
       }
 
-      actualExoPlayer.prepare()
-
-      val prevRenderedVideo = firstFrameRendered
-      val shouldRecreateDeferred = prevRenderedVideo == null || !prevRenderedVideo.isCompleted
-        || (prevRenderedVideo.isCompleted && prevRenderedVideo.getCompleted() != mediaLocation)
-
-      if (shouldRecreateDeferred) {
-        firstFrameRendered?.cancel()
-        firstFrameRendered = CompletableDeferred()
-      }
+      // A reload needs its own frame even if the media location hasn't changed.
+      firstFrameRendered?.cancel()
+      val firstFrame = CompletableDeferred<Unit>()
+      firstFrameRendered = firstFrame
 
       firstFrameListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-          firstFrameRendered?.complete(mediaLocation)
+          firstFrame.complete(Unit)
           clearFirstFrameListener(this)
         }
       }
@@ -130,6 +124,7 @@ class ExoPlayerWrapper(
       actualExoPlayer.addAnalyticsListener(requireNotNull(audioDetectionListener))
 
       try {
+        actualExoPlayer.prepare()
         _hasContent = withTimeout(MAX_BG_AUDIO_DOWNLOAD_WAIT_TIME_MS) { awaitForContentOrError() }
         if (_hasContent) {
           configurePlaybackEndBehavior()
@@ -146,7 +141,8 @@ class ExoPlayerWrapper(
     mediaLocation: MediaLocation
   ): MediaSource {
     if (mediaLocation is MediaLocation.Local) {
-      return ProgressiveMediaSource.Factory(fileDataSourceFactory)
+      val factory = if (mediaLocation.isUri) contentDataSourceFactory else fileDataSourceFactory
+      return ProgressiveMediaSource.Factory(factory)
         .createMediaSource(MediaItem.fromUri(Uri.parse(mediaLocation.path)))
     }
 
@@ -180,13 +176,13 @@ class ExoPlayerWrapper(
       .createMediaSource(MediaItem.fromUri(Uri.parse(mediaLocation.url.toString())))
   }
 
-  suspend fun startAndAwaitFirstFrame(mediaLocation: MediaLocation) {
+  suspend fun startAndAwaitFirstFrame() {
     start()
 
     val deferred = requireNotNull(firstFrameRendered) { "firstFrameRendered is null!" }
 
     if (actualExoPlayer.videoFormat == null) {
-      deferred.complete(mediaLocation)
+      deferred.complete(Unit)
     }
 
     deferred.await()

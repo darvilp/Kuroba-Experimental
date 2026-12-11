@@ -15,6 +15,7 @@ import android.widget.ProgressBar
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
@@ -545,7 +546,7 @@ class ExoPlayerVideoMediaView(
     when {
       mediaViewState.playing == null || mediaViewState.playing == true -> {
         mediaViewState.playing = true
-        mainVideoPlayer.startAndAwaitFirstFrame(viewableMedia.mediaLocation)
+        mainVideoPlayer.startAndAwaitFirstFrame()
       }
       mediaViewState.prevWindowIndex >= 0 && mediaViewState.prevPosition >= 0 -> {
         // We need to do this hacky stuff to force exoplayer to show the video frame instead of nothing
@@ -755,8 +756,7 @@ class ExoPlayerVideoMediaView(
       val exoPlayer = actualVideoView.player
         ?: return false
 
-      exoPlayer.playWhenReady = exoPlayer.playWhenReady.not()
-      return true
+      return Util.handlePlayPauseButtonAction(exoPlayer)
     }
 
     override fun onLongPress(e: MotionEvent) {

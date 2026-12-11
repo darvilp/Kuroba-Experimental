@@ -1,9 +1,13 @@
 package com.github.k1rakishou.chan.features.view.media.helper
 
 import android.app.Application
+import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import com.github.k1rakishou.chan.core.manager.ThreadDownloadManager
 import com.github.k1rakishou.chan.features.view.media.MediaLocation
 import com.github.k1rakishou.chan.features.view.media.ViewableMedia
@@ -25,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +43,8 @@ class ExoPlayerWrapperTest {
   private val listeners = mutableListOf<Player.Listener>()
   private val completions = mutableListOf<VideoEndBehavior>()
   private val player = Mockito.mock(ExoPlayer::class.java)
+  private val fileFactory = Mockito.mock(DataSource.Factory::class.java)
+  private val contentFactory = Mockito.mock(DataSource.Factory::class.java)
   private val settings = Mockito.mock(KurobaSettings::class.java, Mockito.RETURNS_DEEP_STUBS)
   private lateinit var wrapper: ExoPlayerWrapper
   private var playRequested = false
@@ -62,14 +69,15 @@ class ExoPlayerWrapperTest {
       null
     }.`when`(player).setPlayWhenReady(Mockito.anyBoolean())
 
-    val dataSourceFactory = Mockito.mock(DataSource.Factory::class.java)
+    Mockito.`when`(fileFactory.createDataSource()).thenReturn(Mockito.mock(DataSource::class.java))
+    Mockito.`when`(contentFactory.createDataSource()).thenReturn(Mockito.mock(DataSource::class.java))
     wrapper = ExoPlayerWrapper(
       context = RuntimeEnvironment.getApplication(),
       kurobaSettings = settings,
       threadDownloadManager = Mockito.mock(ThreadDownloadManager::class.java),
-      cachedHttpDataSourceFactory = dataSourceFactory,
-      fileDataSourceFactory = dataSourceFactory,
-      contentDataSourceFactory = dataSourceFactory,
+      cachedHttpDataSourceFactory = Mockito.mock(DataSource.Factory::class.java),
+      fileDataSourceFactory = fileFactory,
+      contentDataSourceFactory = contentFactory,
       mediaViewContract = Mockito.mock(MediaViewContract::class.java),
       onAudioDetected = {},
       onPlaybackEnded = { behavior -> completions.add(behavior) }
@@ -126,11 +134,64 @@ class ExoPlayerWrapperTest {
     assertEquals(listOf(VideoEndBehavior.AutoAdvance), completions)
   }
 
-  private suspend fun prepareVideo() = coroutineScope {
+  @Test
+  fun `content URI uses the content resolver without losing the provider or document id`() = runTest {
+    val location = MediaLocation.Local("content://provider/document/folder%2Fclip.webm", isUri = true)
+    prepareVideo(location)
+    createMediaPeriod(location)
+    Mockito.verify(contentFactory).createDataSource()
+    Mockito.verifyNoInteractions(fileFactory)
+  }
+
+  @Test
+  fun `local path still uses the file reader`() = runTest {
+    val location = MediaLocation.Local("/test.webm", isUri = false)
+    prepareVideo(location)
+    createMediaPeriod(location)
+    Mockito.verify(fileFactory).createDataSource()
+    Mockito.verifyNoInteractions(contentFactory)
+  }
+
+  private fun createMediaPeriod(location: MediaLocation.Local) {
+    val captor = ArgumentCaptor.forClass(MediaSource::class.java)
+    Mockito.verify(player).setMediaSource(captor.capture())
+    val source = captor.value
+    assertEquals(location.path, source.mediaItem.localConfiguration?.uri.toString())
+    val caller = MediaSource.MediaSourceCaller { _, _ -> }
+    source.prepareSource(caller, null, PlayerId.UNSET)
+    try {
+      val period = source.createPeriod(MediaSource.MediaPeriodId(Any()), DefaultAllocator(true, 1024), 0L)
+      source.releasePeriod(period)
+    } finally {
+      source.releaseSource(caller)
+    }
+  }
+
+  @Test
+  fun `reloading the same video waits for a fresh first frame`() = runTest {
+    val location = MediaLocation.Local("/test.webm", isUri = false)
+    Mockito.`when`(player.videoFormat).thenReturn(Format.Builder().build())
+    prepareVideo(location)
+    listeners.toList().forEach { it.onRenderedFirstFrame() }
+    try {
+      wrapper.startAndAwaitFirstFrame()
+      prepareVideo(location)
+      val playback = async(start = CoroutineStart.UNDISPATCHED) { wrapper.startAndAwaitFirstFrame() }
+      assertFalse(playback.isCompleted)
+      listeners.toList().forEach { it.onRenderedFirstFrame() }
+      playback.await()
+    } finally {
+      wrapper.deactivate()
+    }
+  }
+
+  private suspend fun prepareVideo(
+    location: MediaLocation.Local = MediaLocation.Local("/test.webm", isUri = false)
+  ) = coroutineScope {
     val preload = async(start = CoroutineStart.UNDISPATCHED) {
       wrapper.preload(
         viewableMedia = Mockito.mock(ViewableMedia.Video::class.java),
-        mediaLocation = MediaLocation.Local("/test.webm", isUri = false),
+        mediaLocation = location,
         prevPosition = 1000L,
         prevWindowIndex = 0
       )

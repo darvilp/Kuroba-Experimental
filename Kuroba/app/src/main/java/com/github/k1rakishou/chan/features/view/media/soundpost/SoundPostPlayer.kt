@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RenderersFactory
@@ -233,15 +234,7 @@ class SoundPostPlayer(
         currentTarget.play()
       }
     } else {
-      if (player.playWhenReady) {
-        player.pause()
-      } else {
-        if (player.playbackState == Player.STATE_ENDED) {
-          player.seekTo(0)
-        }
-
-        player.play()
-      }
+      Util.handlePlayPauseButtonAction(player)
     }
 
     tick()
