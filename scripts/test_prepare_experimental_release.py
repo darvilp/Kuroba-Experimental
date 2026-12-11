@@ -24,13 +24,18 @@ class PackageReleaseTest(unittest.TestCase):
         self.elements = []
         for abi in ('universal', 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'):
             name = f'app-{abi}.apk'
-            with zipfile.ZipFile(self.source / name, 'w') as archive:
-                archive.writestr('classes.dex', self.commit.encode())
-                native_abis = ('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64') if abi == 'universal' else (abi,)
-                for native_abi in native_abis:
-                    archive.writestr(f'lib/{native_abi}/libtest.so', b'native library')
+            self.write_apk(name, abi)
             self.elements.append({'outputFile': name, 'filters': [] if abi == 'universal' else [{'filterType': 'ABI', 'value': abi}]})
         self.write_metadata()
+
+    def write_apk(self, name, abi, decoder=b'vp8'):
+        with zipfile.ZipFile(self.source / name, 'w') as archive:
+            archive.writestr('classes.dex', self.commit.encode())
+            native_abis = ('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64') if abi == 'universal' else (abi,)
+            for native_abi in native_abis:
+                archive.writestr(f'lib/{native_abi}/libtest.so', b'native library')
+                if decoder is not None:
+                    archive.writestr(f'lib/{native_abi}/libkuroba_vp8.so', decoder)
 
     def write_metadata(self):
         (self.source / 'output-metadata.json').write_text(json.dumps({'elements': self.elements}))
@@ -86,6 +91,20 @@ class PackageReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'native architectures'):
             self.package()
 
+    def test_requires_vp8_even_when_other_native_libraries_are_present(self):
+        for decoder in (None, b''):
+            with self.subTest(decoder=decoder):
+                self.write_apk('app-x86.apk', 'x86', decoder=decoder)
+                with self.assertRaisesRegex(ValueError, 'VP8'):
+                    self.package()
+                self.assertFalse(self.output.exists())
+
+    def test_requires_same_vp8_decoder_in_universal_and_split_apks(self):
+        self.write_apk('app-arm64-v8a.apk', 'arm64-v8a', decoder=b'different build')
+        with self.assertRaisesRegex(ValueError, 'VP8'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
     def test_rejects_duplicate_source_apk(self):
         self.elements[1]['outputFile'] = self.elements[0]['outputFile']
         self.write_metadata()
@@ -94,9 +113,7 @@ class PackageReleaseTest(unittest.TestCase):
 
     def test_rejects_distinct_apks_claiming_the_same_architecture(self):
         duplicate = self.source / 'app-arm64-copy.apk'
-        with zipfile.ZipFile(duplicate, 'w') as archive:
-            archive.writestr('classes.dex', self.commit.encode())
-            archive.writestr('lib/arm64-v8a/libtest.so', b'native library')
+        self.write_apk(duplicate.name, 'arm64-v8a')
         self.elements[2] = {
             'outputFile': duplicate.name,
             'filters': [{'filterType': 'ABI', 'value': 'arm64-v8a'}],

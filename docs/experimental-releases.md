@@ -85,6 +85,8 @@ python3 scripts/prepare_experimental_release.py \
   --build-tools "$ANDROID_HOME/build-tools/36.0.0"
 ```
 
+The preparation script checks that each architecture has a nonempty VP8 decoder and that its bytes match in the universal and architecture-specific APKs. The GitHub workflow also compares both copies to the native build output.
+
 Copy the verified APKs to the private distribution location and retain `SHA256SUMS.txt` and `release-manifest.json` with them. Confirm the copied files against the checksums before sharing them with testers.
 
 ## Publish a locally signed release

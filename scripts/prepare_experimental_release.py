@@ -30,6 +30,7 @@ def package_release(apk_dir, output_dir, commit, signer, version_name, version_c
     metadata = json.loads((apk_dir / 'output-metadata.json').read_text())
     artifacts = []
     sources = []
+    vp8_digests = {}
     for element in metadata['elements']:
         filename = element['outputFile']
         if Path(filename).name != filename or not filename.endswith('.apk'):
@@ -61,6 +62,13 @@ def package_release(apk_dir, output_dir, commit, signer, version_name, version_c
             expected_abis = ABIS - {'universal'} if abi == 'universal' else {abi}
             if native_abis != expected_abis:
                 raise ValueError(f'APK native architectures do not match metadata: {filename}')
+            for native_abi in expected_abis:
+                library = f'lib/{native_abi}/libkuroba_vp8.so'
+                if archive.namelist().count(library) != 1 or not archive.getinfo(library).file_size:
+                    raise ValueError(f'Expected one nonempty VP8 decoder for {native_abi}: {filename}')
+                digest = hashlib.sha256(archive.read(library)).digest()
+                if vp8_digests.setdefault(native_abi, digest) != digest:
+                    raise ValueError(f'VP8 decoder differs between APKs for {native_abi}: {filename}')
             if not any(commit.encode() in archive.read(name) for name in archive.namelist()
                        if re.fullmatch(r'classes\d*\.dex', name)):
                 raise ValueError(f'Expected commit absent from APK: {filename}')
