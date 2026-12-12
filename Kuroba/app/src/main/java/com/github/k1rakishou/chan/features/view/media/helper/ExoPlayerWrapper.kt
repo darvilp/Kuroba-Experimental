@@ -354,16 +354,21 @@ class ExoPlayerWrapper(
   }
 
   private fun configurePlaybackEndBehavior() {
-    activeVideoEndBehavior = kurobaSettings.application.videoEndBehavior.readBlocking()
-
-    if (playbackEndBehaviorConfigured) {
-      actualExoPlayer.removeListener(playbackStateListener)
+    if (!playbackEndBehaviorConfigured) {
+      actualExoPlayer.addListener(playbackStateListener)
+      playbackEndBehaviorConfigured = true
     }
 
-    actualExoPlayer.addListener(playbackStateListener)
-    playbackEndBehaviorConfigured = true
+    onVideoEndBehaviorChanged(kurobaSettings.application.videoEndBehavior.readBlocking())
+  }
 
-    actualExoPlayer.repeatMode = if (activeVideoEndBehavior == VideoEndBehavior.Loop) {
+  fun onVideoEndBehaviorChanged(behavior: VideoEndBehavior) {
+    if (!playbackEndBehaviorConfigured) {
+      return
+    }
+
+    activeVideoEndBehavior = behavior
+    actualExoPlayer.repeatMode = if (behavior == VideoEndBehavior.Loop) {
       Player.REPEAT_MODE_ALL
     } else {
       Player.REPEAT_MODE_OFF

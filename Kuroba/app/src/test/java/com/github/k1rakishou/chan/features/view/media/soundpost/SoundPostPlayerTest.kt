@@ -126,8 +126,17 @@ class SoundPostPlayerTest {
       } else {
         Mockito.verify(target, Mockito.never()).setLooping(Mockito.anyBoolean())
       }
+      Mockito.clearInvocations(target)
+      player.onVideoEndBehaviorChanged(VideoEndBehavior.AutoAdvance)
+      player.onVideoEndBehaviorChanged(VideoEndBehavior.Stop)
+      val changes = Mockito.inOrder(target)
+      changes.verify(target).setLooping(true)
+      changes.verify(target).setLooping(false)
       Mockito.verify(target, Mockito.never()).play()
       player.detach()
+      Mockito.clearInvocations(target)
+      player.onVideoEndBehaviorChanged(VideoEndBehavior.Loop)
+      Mockito.verifyNoInteractions(target)
       loading.cancel()
     }
   }

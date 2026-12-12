@@ -786,6 +786,14 @@ class MpvVideoMediaView(
     reportPlaybackCompletion()
   }
 
+  override fun onVideoEndBehaviorChanged(behavior: VideoEndBehavior) {
+    activeVideoEndBehavior = behavior
+    if (isMpvOwnedByThisView()) {
+      actualVideoPlayerView.updateVideoEndBehavior(behavior)
+    }
+    super.onVideoEndBehaviorChanged(behavior)
+  }
+
   override fun onSoundPostPlaybackCompleted() {
     if (shown) {
       // An audio-controlled cycle can finish without changing MPV EOF or loading a new file.
@@ -842,10 +850,7 @@ class MpvVideoMediaView(
     actualVideoPlayerView.playFile(
       filePath = filePath,
       headers = headers,
-      loopFile = activeVideoEndBehavior == VideoEndBehavior.Loop,
-      // mpv only keeps eof-reached stable when keep-open is enabled. Auto-advance
-      // needs that durable completion signal; Stop and Loop retain their old behavior.
-      keepOpenAtEnd = activeVideoEndBehavior == VideoEndBehavior.AutoAdvance
+      videoEndBehavior = activeVideoEndBehavior
     )
 
     return true

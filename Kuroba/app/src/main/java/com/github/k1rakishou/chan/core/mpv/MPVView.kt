@@ -15,6 +15,7 @@ import com.github.k1rakishou.chan.core.site.SiteRequestModifier
 import com.github.k1rakishou.common.AppConstants
 import com.github.k1rakishou.core_logger.Logger
 import com.github.k1rakishou.model.util.ChanPostUtils
+import com.github.k1rakishou.v2.parameters.VideoEndBehavior
 import java.io.File
 import kotlin.reflect.KProperty
 import kotlin.time.measureTime
@@ -190,19 +191,23 @@ class MPVView(
         MPVLib.mpvSetOptionString("vo", if (gpuNext) "gpu-next" else "gpu")
     }
 
+    fun updateVideoEndBehavior(behavior: VideoEndBehavior) {
+        MPVLib.mpvSetPropertyString("loop-file", if (behavior == VideoEndBehavior.Loop) "inf" else "no")
+        // Auto-advance needs keep-open for a stable eof-reached signal.
+        MPVLib.mpvSetPropertyString("keep-open", if (behavior == VideoEndBehavior.AutoAdvance) "yes" else "no")
+    }
+
     fun playFile(
         filePath: String,
         headers: Map<String, String>,
-        loopFile: Boolean,
-        keepOpenAtEnd: Boolean
+        videoEndBehavior: VideoEndBehavior
     ) {
         if (!MPVLib.librariesAreLoaded()) {
             Logger.d(TAG, "playFile() librariesAreLoaded: false")
             return
         }
 
-        MPVLib.mpvSetPropertyString("loop-file", if (loopFile) "inf" else "no")
-        MPVLib.mpvSetPropertyString("keep-open", if (keepOpenAtEnd) "yes" else "no")
+        updateVideoEndBehavior(videoEndBehavior)
 
         if (!surfaceAttached) {
             this.filePath = filePath

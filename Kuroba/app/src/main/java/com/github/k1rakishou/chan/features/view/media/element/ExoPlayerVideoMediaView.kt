@@ -424,6 +424,11 @@ class ExoPlayerVideoMediaView(
     }
   }
 
+  override fun onVideoEndBehaviorChanged(behavior: VideoEndBehavior) {
+    mainVideoPlayer.onVideoEndBehaviorChanged(behavior)
+    super.onVideoEndBehaviorChanged(behavior)
+  }
+
   override fun onSoundPostPlaybackCompleted() {
     reportPlaybackCompletion(kurobaSettings.application.videoEndBehavior.readBlocking())
   }

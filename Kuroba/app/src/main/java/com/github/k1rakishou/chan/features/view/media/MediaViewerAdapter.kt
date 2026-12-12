@@ -25,6 +25,7 @@ import com.github.k1rakishou.common.mutableIteration
 import com.github.k1rakishou.core_logger.Logger
 import com.github.k1rakishou.model.data.post.ChanPostImage
 import com.github.k1rakishou.v2.KurobaSettings
+import com.github.k1rakishou.v2.parameters.VideoEndBehavior
 import kotlinx.coroutines.CompletableDeferred
 
 @OptIn(UnstableApi::class)
@@ -408,6 +409,10 @@ class MediaViewerAdapter(
 
   fun updateTransparency() {
     loadedViews.forEach { loadedView -> loadedView.mediaView.onUpdateTransparency() }
+  }
+
+  fun updateVideoEndBehavior(behavior: VideoEndBehavior) {
+    loadedViews.firstOrNull { it.mediaView.shown }?.mediaView?.onVideoEndBehaviorChanged(behavior)
   }
 
   fun reloadAs(pagerPosition: Int, viewableMedia: ViewableMedia) {

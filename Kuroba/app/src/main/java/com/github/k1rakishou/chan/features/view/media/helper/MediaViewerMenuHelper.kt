@@ -163,6 +163,7 @@ class MediaViewerMenuHelper(
     val clickedItemKey = clickedItem.key
     if (clickedItemKey is VideoEndBehavior) {
       kurobaSettings.application.videoEndBehavior.writeBlocking(clickedItemKey)
+      mediaViewerAdapter.updateVideoEndBehavior(clickedItemKey)
       return
     }
 

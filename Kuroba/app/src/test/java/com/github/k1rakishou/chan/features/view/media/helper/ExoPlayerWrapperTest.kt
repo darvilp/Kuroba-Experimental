@@ -116,6 +116,37 @@ class ExoPlayerWrapperTest {
   }
 
   @Test
+  fun `end behavior changes apply to the current player without resuming a paused video`() = runTest {
+    prepareVideo()
+    wrapper.start()
+    wrapper.onVideoEndBehaviorChanged(VideoEndBehavior.Loop)
+    Mockito.verify(player).setRepeatMode(Player.REPEAT_MODE_ALL)
+    wrapper.pause()
+    Mockito.clearInvocations(player)
+
+    wrapper.onVideoEndBehaviorChanged(VideoEndBehavior.Stop)
+    Mockito.verify(player).setRepeatMode(Player.REPEAT_MODE_OFF)
+    assertFalse(playRequested)
+    player.play()
+    finishPlayback()
+    assertEquals(listOf(VideoEndBehavior.Stop), completions)
+
+    wrapper.onVideoEndBehaviorChanged(VideoEndBehavior.AutoAdvance)
+    dispatchPlaybackState(Player.STATE_READY)
+    finishPlayback()
+    assertEquals(listOf(VideoEndBehavior.Stop, VideoEndBehavior.AutoAdvance), completions)
+  }
+
+  @Test
+  fun `inactive page leaves a reused player's repeat mode alone`() = runTest {
+    prepareVideo()
+    wrapper.deactivate()
+    Mockito.clearInvocations(player)
+    wrapper.onVideoEndBehaviorChanged(VideoEndBehavior.Loop)
+    Mockito.verify(player, Mockito.never()).setRepeatMode(Mockito.anyInt())
+  }
+
+  @Test
   fun `released wrapper cannot handle completion from a reused player`() = runTest {
     prepareVideo()
     wrapper.start()

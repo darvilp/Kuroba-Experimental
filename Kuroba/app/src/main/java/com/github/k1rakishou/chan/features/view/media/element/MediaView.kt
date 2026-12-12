@@ -49,6 +49,7 @@ import com.github.k1rakishou.model.data.descriptor.ChanDescriptor
 import com.github.k1rakishou.model.data.descriptor.PostDescriptor
 import com.github.k1rakishou.v2.KurobaSettings
 import com.github.k1rakishou.v2.parameters.ImageGestureActionType
+import com.github.k1rakishou.v2.parameters.VideoEndBehavior
 import dagger.Lazy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -286,6 +287,11 @@ abstract class MediaView<T : ViewableMedia, S : MediaViewState> constructor(
   abstract fun onInsetsChanged()
 
   protected open fun onSoundPostPlaybackCompleted() = Unit
+
+  @CallSuper
+  open fun onVideoEndBehaviorChanged(behavior: VideoEndBehavior) {
+    soundPostPlayer?.onVideoEndBehaviorChanged(behavior)
+  }
 
   protected open fun updateTransparency(backgroundColor: Int?) {
 

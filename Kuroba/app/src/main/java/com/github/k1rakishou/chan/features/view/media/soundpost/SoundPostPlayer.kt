@@ -332,6 +332,20 @@ class SoundPostPlayer(
     }
   }
 
+  fun onVideoEndBehaviorChanged(behavior: VideoEndBehavior) {
+    if (!attached) {
+      return
+    }
+
+    autoLoop = behavior == VideoEndBehavior.Loop
+    if (audioPlayer != null) {
+      // A shorter video may still need to loop until its audio finishes.
+      tick()
+    } else if (loadJob != null) {
+      target?.setLooping(behavior != VideoEndBehavior.Stop)
+    }
+  }
+
   private fun keepVideoLoopingWhileLoading() {
     if (attached && kurobaSettings.application.videoEndBehavior.readBlocking() == VideoEndBehavior.AutoAdvance) {
       target?.setLooping(true)
