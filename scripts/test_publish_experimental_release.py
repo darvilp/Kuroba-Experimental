@@ -15,25 +15,48 @@ class ValidateBundleTest(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.commit = 'a' * 40
-        apk = self.root / 'test.apk'
-        apk.write_bytes(b'verified apk')
-        self.digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+        tag = 'v1.3.44-experimental.1'
+        artifacts = []
+        for abi in ['universal', 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64']:
+            apk = self.root / f'KurobaEx-{tag}-{abi}.apk'
+            apk.write_bytes(f'verified apk {abi}'.encode())
+            artifacts.append({'file': apk.name, 'abi': abi, 'bytes': apk.stat().st_size,
+                              'sha256': hashlib.sha256(apk.read_bytes()).hexdigest()})
         self.manifest = {'commit': self.commit, 'applicationId': 'com.github.k1rakishou.chan.experimental',
-                         'versionName': 'v1.3.44-experimental.1', 'artifacts':
-                         [{'file': 'test.apk', 'sha256': self.digest}]}
+                         'versionName': tag, 'artifacts': artifacts}
         self.write_manifest()
-        (self.root / 'SHA256SUMS.txt').write_text(f'{self.digest}  test.apk\n')
 
     def write_manifest(self):
         (self.root / 'release-manifest.json').write_text(json.dumps(self.manifest))
+        (self.root / 'SHA256SUMS.txt').write_text(''.join(
+            f"{a['sha256']}  {a['file']}\n" for a in self.manifest['artifacts']))
 
     def test_accepts_verified_bundle(self):
         manifest, assets = validate_bundle(self.root, self.commit)
         self.assertEqual('v1.3.44-experimental.1', manifest['versionName'])
-        self.assertEqual({'test.apk', 'SHA256SUMS.txt', 'release-manifest.json'}, {p.name for p in assets})
+        self.assertEqual({p.name for p in self.root.iterdir()}, {p.name for p in assets})
+
+    def test_rejects_missing_split_even_with_matching_checksums(self):
+        self.manifest['artifacts'].pop()
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'architectures'):
+            validate_bundle(self.root, self.commit)
+
+    def test_rejects_mislabeled_split_even_with_matching_checksums(self):
+        first, second = self.manifest['artifacts'][:2]
+        first['abi'], second['abi'] = second['abi'], first['abi']
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'filename'):
+            validate_bundle(self.root, self.commit)
+
+    def test_rejects_wrong_recorded_size(self):
+        self.manifest['artifacts'][0]['bytes'] += 1
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'size'):
+            validate_bundle(self.root, self.commit)
 
     def test_rejects_changed_apk(self):
-        (self.root / 'test.apk').write_bytes(b'changed')
+        (self.root / self.manifest['artifacts'][0]['file']).write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError, 'checksum'):
             validate_bundle(self.root, self.commit)
 

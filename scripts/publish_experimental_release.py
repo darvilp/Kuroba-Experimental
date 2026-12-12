@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from prepare_experimental_release import require_clean_checkout
+from prepare_experimental_release import ABIS, PACKAGE, require_clean_checkout
 
 REPOSITORY = 'darvilp/Kuroba-Experimental'
 
@@ -18,21 +18,24 @@ def validate_bundle(directory, commit):
     manifest = json.loads(manifest_path.read_text())
     if manifest['commit'] != commit:
         raise ValueError('Bundle commit differs from the checked-out commit')
-    if manifest['applicationId'] != 'com.github.k1rakishou.chan.experimental':
+    if manifest['applicationId'] != PACKAGE:
         raise ValueError('Unexpected package in release manifest')
     if not re.fullmatch(r'v\d+\.\d+\.\d+-experimental\.[1-9]\d*', manifest['versionName']):
         raise ValueError('Invalid experimental release tag')
+    artifacts = manifest['artifacts']
+    if len(artifacts) != len(ABIS) or {a['abi'] for a in artifacts} != ABIS:
+        raise ValueError('Missing or duplicate APK architectures')
     assets = []
-    for artifact in manifest['artifacts']:
+    for artifact in artifacts:
         name = artifact['file']
-        if Path(name).name != name or not name.endswith('.apk'):
+        if name != f"KurobaEx-{manifest['versionName']}-{artifact['abi']}.apk":
             raise ValueError('Invalid APK filename')
         apk = directory / name
         if hashlib.sha256(apk.read_bytes()).hexdigest() != artifact['sha256']:
             raise ValueError(f'APK checksum mismatch: {name}')
+        if apk.stat().st_size != artifact['bytes']:
+            raise ValueError(f'APK size mismatch: {name}')
         assets.append(apk)
-    if not assets or len({p.name for p in assets}) != len(assets):
-        raise ValueError('Empty or duplicate APK assets')
     checksums = directory / 'SHA256SUMS.txt'
     expected = ''.join(f"{a['sha256']}  {a['file']}\n" for a in manifest['artifacts'])
     if checksums.read_text() != expected:
