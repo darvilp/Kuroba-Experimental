@@ -1,6 +1,6 @@
 # Experimental fork changes
 
-This branch combines the playback work below with Next post navigation. It includes upstream v1.3.47, Media3 playback, sound-post synchronization, paused-video restoration, and the Samsung VP8 operating-rate experiment.
+This branch combines the playback work below with Next post navigation. It includes upstream v1.3.47, Media3 playback, sound-post synchronization and paused-video restoration. The Media3 viewer uses TextureView and defaults to the bundled libvpx decoder for VP8.
 
 Experimental APKs install alongside Personal and upstream builds with separate app data. Updates are installed manually. See [experimental release instructions](docs/experimental-releases.md) for building and publishing.
 
