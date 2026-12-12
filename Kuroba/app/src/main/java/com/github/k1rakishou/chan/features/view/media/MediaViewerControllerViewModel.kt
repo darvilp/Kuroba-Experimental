@@ -71,7 +71,8 @@ class MediaViewerControllerViewModel(
     kurobaSettings.application.mediaViewerOffscreenPagesCount()
   )
 
-  private var lastPagerIndex = -1
+  @Volatile
+  private var lastViewedLocation: MediaLocation? = null
   private var _isSoundMuted = false
   val isSoundMuted: Boolean
     get() = _isSoundMuted
@@ -81,7 +82,7 @@ class MediaViewerControllerViewModel(
   }
 
   fun updateLastViewedIndex(newLastViewedIndex: Int) {
-    synchronized(this) { lastPagerIndex = newLastViewedIndex }
+    lastViewedLocation = _mediaViewerState.value?.loadedMedia?.getOrNull(newLastViewedIndex)?.mediaLocation
   }
 
   fun storeMediaViewState(mediaLocation: MediaLocation, mediaViewState: MediaViewState?) {
@@ -191,7 +192,14 @@ class MediaViewerControllerViewModel(
         return@withContext false
       }
 
-      _mediaViewerState.value = mediaViewerControllerState
+      val state = if (isNotActivityRecreation) {
+        mediaViewerControllerState
+      } else {
+        mediaViewerControllerState.restoreSelection(lastViewedLocation)
+      }
+
+      lastViewedLocation = state.loadedMedia.getOrNull(state.initialPagerIndex)?.mediaLocation
+      _mediaViewerState.value = state
       return@withContext true
     }
   }
@@ -382,18 +390,10 @@ class MediaViewerControllerViewModel(
 
     val output = filterOutHiddenImagesUseCase.filter(input)
 
-    val actualInitialPagerIndex = synchronized(this) {
-      if (lastPagerIndex >= 0) {
-        lastPagerIndex
-      } else {
-        output.index
-      }
-    }
-
     return MediaViewerControllerState(
       descriptor = viewableMediaParcelableHolder.threadDescriptor,
       loadedMedia = output.images.toMutableList(),
-      initialPagerIndex = actualInitialPagerIndex ?: 0
+      initialPagerIndex = output.index ?: 0
     )
   }
 
@@ -441,18 +441,10 @@ class MediaViewerControllerViewModel(
 
     val output = filterOutHiddenImagesUseCase.filter(input)
 
-    val actualInitialPagerIndex = synchronized(this) {
-      if (lastPagerIndex >= 0) {
-        lastPagerIndex
-      } else {
-        output.index
-      }
-    }
-
     return MediaViewerControllerState(
       descriptor = catalogDescriptor as ChanDescriptor,
       loadedMedia = output.images.toMutableList(),
-      initialPagerIndex = actualInitialPagerIndex ?: 0
+      initialPagerIndex = output.index ?: 0
     )
   }
 
@@ -649,6 +641,20 @@ class MediaViewerControllerViewModel(
     val initialPagerIndex: Int = 0
   ) {
     fun isEmpty(): Boolean = loadedMedia.isEmpty()
+
+    fun restoreSelection(location: MediaLocation?): MediaViewerControllerState {
+      if (location == null) {
+        return this
+      }
+
+      // Filtering can move a page or remove it entirely while the viewer is recreated.
+      val index = loadedMedia.indexOfFirst { it.mediaLocation == location }
+      if (index < 0 || index == initialPagerIndex) {
+        return this
+      }
+
+      return MediaViewerControllerState(descriptor, loadedMedia, index)
+    }
   }
 
   class ViewModelFactory @Inject constructor(

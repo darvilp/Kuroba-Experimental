@@ -118,7 +118,7 @@ class ExoPlayerWrapperTest {
   @Test
   fun `end behavior changes apply to the current player without resuming a paused video`() = runTest {
     prepareVideo()
-    wrapper.start()
+    player.play()
     wrapper.onVideoEndBehaviorChanged(VideoEndBehavior.Loop)
     Mockito.verify(player).setRepeatMode(Player.REPEAT_MODE_ALL)
     wrapper.pause()

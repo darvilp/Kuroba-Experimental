@@ -80,16 +80,44 @@ class MixedMediaTest {
     assertTrue(showMedia(location) is ViewableMedia.Unsupported)
   }
 
+  @Test
+  fun `only a recreated viewer restores a surviving selection after the list changes`() = runBlocking {
+    val viewModel = createViewModel()
+    val first = MediaLocation.Remote("https://example.org/one.webm")
+    val second = MediaLocation.Remote("https://example.org/two.webm")
+    val third = MediaLocation.Remote("https://example.org/three.webm")
+
+    suspend fun open(fresh: Boolean, vararg items: MediaLocation): Int {
+      val holder = ViewableMediaParcelableHolder.MixedMediaParcelableHolder(items.toList())
+      assertTrue(viewModel.showMedia(isNotActivityRecreation = fresh, viewableMediaParcelableHolder = holder))
+      return requireNotNull(viewModel.mediaViewerState.value).initialPagerIndex
+    }
+
+    assertEquals(0, open(true, first, second, third))
+    viewModel.updateLastViewedIndex(2)
+    assertEquals(1, open(false, second, third))
+    assertEquals(0, open(false, second))
+    viewModel.updateLastViewedIndex(0)
+    assertEquals(0, open(true, first, second))
+  }
+
   private fun sharedLocation(text: CharSequence): MediaLocation? {
     return Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text).sharedMediaLocation()
   }
 
   private suspend fun showMedia(location: MediaLocation): ViewableMedia {
+    val viewModel = createViewModel()
+    val holder = ViewableMediaParcelableHolder.MixedMediaParcelableHolder(listOf(location))
+    assertTrue(viewModel.showMedia(isNotActivityRecreation = true, viewableMediaParcelableHolder = holder))
+    return requireNotNull(viewModel.mediaViewerState.value).loadedMedia.single()
+  }
+
+  private suspend fun createViewModel(): MediaViewerControllerViewModel {
     val settings = Mockito.mock(KurobaSettings::class.java, Mockito.RETURNS_DEEP_STUBS)
     Mockito.`when`(settings.application.mediaViewerOffscreenPagesCount()).thenReturn(1)
     Mockito.`when`(settings.application.videoDefaultMuted.read()).thenReturn(false)
     Mockito.`when`(settings.application.mediaViewerSoundPostsEnabled.read()).thenReturn(false)
-    val viewModel = MediaViewerControllerViewModel(
+    return MediaViewerControllerViewModel(
       savedStateHandle = SavedStateHandle(),
       kurobaSettings = settings,
       chanThreadManager = Mockito.mock(ChanThreadManager::class.java),
@@ -98,8 +126,5 @@ class MixedMediaTest {
       fileHelper = fileHelper,
       currentlyDisplayedCatalogPostsRepository = Mockito.mock(CurrentlyDisplayedCatalogPostsRepository::class.java)
     )
-    val holder = ViewableMediaParcelableHolder.MixedMediaParcelableHolder(listOf(location))
-    assertTrue(viewModel.showMedia(isNotActivityRecreation = true, viewableMediaParcelableHolder = holder))
-    return requireNotNull(viewModel.mediaViewerState.value).loadedMedia.single()
   }
 }

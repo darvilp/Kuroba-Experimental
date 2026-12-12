@@ -201,7 +201,7 @@ class MediaViewerActivity :
     super.onNewIntent(intent)
 
     lifecycleScope.launch {
-      if (handleNewIntent(isNotActivityRecreation = false, intent = intent)) {
+      if (handleNewIntent(isNotActivityRecreation = true, intent = intent)) {
         setIntent(intent)
       }
     }
