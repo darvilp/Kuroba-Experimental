@@ -201,7 +201,9 @@ class MediaViewerActivity :
     super.onNewIntent(intent)
 
     lifecycleScope.launch {
-      handleNewIntent(isNotActivityRecreation = false, intent = intent)
+      if (handleNewIntent(isNotActivityRecreation = false, intent = intent)) {
+        setIntent(intent)
+      }
     }
   }
 
@@ -278,7 +280,7 @@ class MediaViewerActivity :
 
     val viewableMediaParcelableHolder = tryExtractViewableMediaParcelableHolderOrNull(intent)
     if (viewableMediaParcelableHolder == null) {
-      val errorMessage = "Failed to extract viewableMedia from intent '$intent'"
+      val errorMessage = "Failed to extract media from $action"
 
       Logger.e(TAG, "handleNewIntent() $errorMessage")
       snackbarManager.errorToast(message = errorMessage, duration = 6.seconds)
@@ -341,42 +343,8 @@ class MediaViewerActivity :
       Intent.ACTION_SEND -> {
         Logger.d(TAG, "handleNewIntent() action=${action}")
 
-        val uri = intent.extras?.getString(Intent.EXTRA_TEXT)
-        if (uri == null) {
-          Logger.e(TAG, "handleNewIntent() action=${action} uri==null")
-          return null
-        }
-
-        if (URLUtil.isFileUrl(uri)) {
-          Logger.d(TAG, "handleNewIntent() action=${action} uri=$uri")
-          return ViewableMediaParcelableHolder.MixedMediaParcelableHolder(
-            mixedMedia = listOf(MediaLocation.Local(uri, isUri = false))
-          )
-        }
-
-        if (URLUtil.isContentUrl(uri)) {
-          Logger.d(TAG, "handleNewIntent() action=${action} uri=$uri")
-          return ViewableMediaParcelableHolder.MixedMediaParcelableHolder(
-            mixedMedia = listOf(MediaLocation.Local(uri, isUri = true))
-          )
-        }
-
-        if (URLUtil.isHttpUrl(uri) || URLUtil.isHttpsUrl(uri)) {
-          Logger.d(TAG, "handleNewIntent() action=${action} uri=$uri")
-
-          val finalUrl = if (URLUtil.isHttpUrl(uri)) {
-            uri.replaceFirst("http://", "https://")
-          } else {
-            uri
-          }
-
-          return ViewableMediaParcelableHolder.MixedMediaParcelableHolder(
-            mixedMedia = listOf(MediaLocation.Remote(finalUrl))
-          )
-        }
-
-        Logger.e(TAG, "handleNewIntent() action=${action} Unsupported uri=$uri")
-        return null
+        val location = intent.sharedMediaLocation() ?: return null
+        return ViewableMediaParcelableHolder.MixedMediaParcelableHolder(listOf(location))
       }
       else -> {
         Logger.e(TAG, "handleNewIntent() Unknown action: \'$action\' was passed to activity $TAG")
@@ -540,4 +508,15 @@ class MediaViewerActivity :
 
   }
 
+}
+
+internal fun Intent.sharedMediaLocation(): MediaLocation? {
+  val uri = getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim() ?: return null
+  return when {
+    URLUtil.isContentUrl(uri) -> MediaLocation.Local(uri, isUri = true)
+    URLUtil.isFileUrl(uri) -> MediaLocation.Local(uri, isUri = false)
+    URLUtil.isHttpUrl(uri) -> MediaLocation.Remote(uri.replaceFirst("http://", "https://", ignoreCase = true))
+    URLUtil.isHttpsUrl(uri) -> MediaLocation.Remote(uri)
+    else -> null
+  }
 }

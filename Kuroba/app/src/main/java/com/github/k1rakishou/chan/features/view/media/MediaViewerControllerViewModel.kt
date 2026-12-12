@@ -275,7 +275,7 @@ class MediaViewerControllerViewModel(
         return@mapNotNull ViewableMedia.Unsupported(mediaLocation, null, null, meta)
       }
 
-      val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+      val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase())
         ?: return@mapNotNull ViewableMedia.Unsupported(mediaLocation, null, null, meta)
 
       if (mimeType.startsWith("video/")) {

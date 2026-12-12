@@ -586,6 +586,16 @@ abstract class MediaView<T : ViewableMedia, S : MediaViewState> constructor(
 
     data class JavaPath(val path: String) : FilePath()
     data class UriPath(val uri: Uri) : FilePath()
+
+    companion object {
+      fun fromLocal(location: MediaLocation.Local): FilePath {
+        return when {
+          location.isUri -> UriPath(Uri.parse(location.path))
+          location.path.startsWith("file://") -> JavaPath(Uri.parse(location.path).path ?: location.path)
+          else -> JavaPath(location.path)
+        }
+      }
+    }
   }
 
   override fun toString(): String {

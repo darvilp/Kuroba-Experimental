@@ -1,13 +1,16 @@
 package com.github.k1rakishou.chan.features.view.media
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
+import android.text.SpannableString
 import android.webkit.MimeTypeMap
 import androidx.lifecycle.SavedStateHandle
 import com.github.k1rakishou.chan.core.manager.ChanThreadManager
 import com.github.k1rakishou.chan.core.manager.ReplyManager
 import com.github.k1rakishou.chan.core.repository.CurrentlyDisplayedCatalogPostsRepository
 import com.github.k1rakishou.chan.core.usecase.FilterOutHiddenImagesUseCase
+import com.github.k1rakishou.chan.features.view.media.element.MediaView
 import com.github.k1rakishou.chan.ui.helper.FileHelper
 import com.github.k1rakishou.chan.ui.helper.FileMimeType
 import com.github.k1rakishou.common.ModularResult
@@ -32,11 +35,31 @@ class MixedMediaTest {
   fun `shared URL uses the extension of the path and keeps the full playback URL`() = runBlocking {
     val mimeTypes = Shadow.extract<ShadowMimeTypeMap>(MimeTypeMap.getSingleton())
     mimeTypes.addExtensionMimeTypeMapping("webm", "video/webm")
-    val location = MediaLocation.Remote("https://example.org/movie.webm?token=12345#section")
+    val url = "https://example.org/movie.webm?token=12345#section"
+    val location = requireNotNull(sharedLocation("  $url\n"))
+    assertEquals(MediaLocation.Remote(url), location)
     val media = showMedia(location)
     assertTrue(media is ViewableMedia.Video)
     assertEquals("webm", media.viewableMediaMeta.extension)
     assertEquals(location, media.mediaLocation)
+  }
+
+  @Test
+  fun `formatted document share keeps the provider URI for the GIF decoder`() = runBlocking {
+    val uri = Uri.parse("content://media/external/images/media/82")
+    val location = sharedLocation(SpannableString("  $uri\n")) as MediaLocation.Local
+    Mockito.`when`(fileHelper.getFileMimeType(uri))
+      .thenReturn(ModularResult.Value(FileMimeType("image/gif")))
+    assertTrue(showMedia(location) is ViewableMedia.Gif)
+    assertEquals(MediaView.FilePath.UriPath(uri), MediaView.FilePath.fromLocal(location))
+  }
+
+  @Test
+  fun `file shares are decoded once and raw file paths stay literal`() {
+    val file = sharedLocation("file:///sdcard/test%20file.gif") as MediaLocation.Local
+    assertEquals(MediaView.FilePath.JavaPath("/sdcard/test file.gif"), MediaView.FilePath.fromLocal(file))
+    val raw = MediaLocation.Local("/sdcard/photo%20.gif", isUri = false)
+    assertEquals(MediaView.FilePath.JavaPath(raw.path), MediaView.FilePath.fromLocal(raw))
   }
 
   @Test
@@ -55,6 +78,10 @@ class MixedMediaTest {
     Mockito.`when`(fileHelper.getFileMimeType(Uri.parse(location.path)))
       .thenReturn(ModularResult.Error(SecurityException()))
     assertTrue(showMedia(location) is ViewableMedia.Unsupported)
+  }
+
+  private fun sharedLocation(text: CharSequence): MediaLocation? {
+    return Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text).sharedMediaLocation()
   }
 
   private suspend fun showMedia(location: MediaLocation): ViewableMedia {

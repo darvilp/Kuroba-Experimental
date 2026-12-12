@@ -25,7 +25,6 @@ import com.github.k1rakishou.common.errorMessageOrClassName
 import com.github.k1rakishou.common.isCancellationException
 import com.github.k1rakishou.common.isExceptionImportant
 import com.github.k1rakishou.core_logger.Logger
-import com.github.k1rakishou.fsaf.file.FileDescriptorMode
 import com.github.k1rakishou.v2.KurobaSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +35,6 @@ import kotlinx.coroutines.withContext
 import pl.droidsonroids.gif.GifDrawable
 import pl.droidsonroids.gif.GifImageView
 import java.io.File
-import java.io.IOException
 
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class GifMediaView(
@@ -219,12 +217,8 @@ class GifMediaView(
         )
       }
     } else if (viewableMedia.mediaLocation is MediaLocation.Local) {
-      val mediaPreloadResult = MediaPreloadResult(
-        filePath = FilePath.JavaPath(viewableMedia.mediaLocation.path),
-        isForced = false
-      )
-
-      fullGifDeferred.complete(mediaPreloadResult)
+      val filePath = FilePath.fromLocal(viewableMedia.mediaLocation)
+      fullGifDeferred.complete(MediaPreloadResult(filePath, isForced = false))
     }
   }
 
@@ -394,6 +388,7 @@ class GifMediaView(
       }
 
       if (drawable.numberOfFrames == 1) {
+        drawable.recycle()
         val imageMedia = ViewableMedia.Image(
           mediaLocation = viewableMedia.mediaLocation,
           previewLocation = viewableMedia.previewLocation,
@@ -435,22 +430,14 @@ class GifMediaView(
   private suspend fun createGifDrawableSafe(filePath: FilePath): GifDrawable {
     return withContext(Dispatchers.IO) {
       val gifDrawable = when (filePath) {
-        is FilePath.JavaPath -> {
-          GifDrawable(File(filePath.path))
-        }
-        is FilePath.UriPath -> {
-          fileManager.fromUri(filePath.uri)
-            ?.let { file ->
-              return@let fileManager.withFileDescriptor(file, FileDescriptorMode.Read) { fd ->
-                return@withFileDescriptor GifDrawable(fd)
-              }
-            }
-            ?: throw IOException("Failed to open get input stream for file ${filePath.uri}")
-        }
+        is FilePath.JavaPath -> GifDrawable(File(filePath.path))
+        is FilePath.UriPath -> GifDrawable(context.contentResolver, filePath.uri)
       }
 
-      if (gifDrawable.allocationByteCount > MAX_GIF_SIZE) {
-        throw GifIsTooBigException(gifDrawable.allocationByteCount)
+      val allocation = gifDrawable.allocationByteCount
+      if (allocation > MAX_GIF_SIZE) {
+        gifDrawable.recycle()
+        throw GifIsTooBigException(allocation)
       }
 
       return@withContext gifDrawable

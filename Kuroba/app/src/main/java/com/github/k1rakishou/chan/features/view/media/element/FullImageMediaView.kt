@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.net.Uri
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.widget.FrameLayout
@@ -215,21 +214,8 @@ class FullImageMediaView(
         )
       }
     } else if (viewableMedia.mediaLocation is MediaLocation.Local) {
-      if (viewableMedia.mediaLocation.isUri) {
-        val mediaPreloadResult = MediaPreloadResult(
-          filePath = FilePath.UriPath(Uri.parse(viewableMedia.mediaLocation.path)),
-          isForced = false,
-        )
-
-        fullImageDeferred.complete(mediaPreloadResult)
-      } else {
-        val mediaPreloadResult = MediaPreloadResult(
-          filePath = FilePath.JavaPath(viewableMedia.mediaLocation.path),
-          isForced = false,
-        )
-
-        fullImageDeferred.complete(mediaPreloadResult)
-      }
+      val filePath = FilePath.fromLocal(viewableMedia.mediaLocation)
+      fullImageDeferred.complete(MediaPreloadResult(filePath, isForced = false))
     }
   }
 
